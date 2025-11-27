@@ -192,48 +192,152 @@ Output example:
 
 ---
 
-## **2. Remote Client (TCP Socket)**
-Used when connecting from another laptop on the same Wi-Fi.
+# 🌐 Remote Access From Another Laptop (WSL Users)
 
+If your server runs **inside WSL (Ubuntu on Windows)**, other laptops on Wi-Fi **cannot directly connect** to it.  
+This is because WSL uses a **virtual NAT network** (172.x.x.x) that is not visible to other devices.
+
+To enable LAN access, you must:
+
+1. Get your **WSL IP**
+2. Get your **Windows Wi-Fi IP**
+3. Configure **Windows → WSL port forwarding**
+4. Allow the port through the **Windows Firewall**
+
+Follow these steps carefully.
+
+---
+
+## ✅ Step 1 — Get Your WSL IP (connectaddress)
+
+Run inside **WSL (Ubuntu)**:
+```bash
+ip addr show
 ```
-./bin/client --remote <SERVER_IP>
+
+Find the section:
 ```
+2: eth0: ...
+    inet 172.25.234.96/20
+```
+
+The `inet` field is your WSL IP.
 
 Example:
 ```
-./bin/client --remote 192.168.1.45
+WSL IP = 172.25.234.96
+```
+
+You will use this in the portproxy command:
+```
+connectaddress=<WSL_IP>
 ```
 
 ---
 
-## **3. Auto Mode**
-Tries FIFO first; if not possible and you provided server IP → falls back to remote:
+## ✅ Step 2 — Get Your Windows Wi-Fi IPv4 (SERVER_IP for clients)
 
+Run inside **Windows Command Prompt** (Win + R → `cmd`):
 ```
-./bin/client --auto --remote <SERVER_IP>
+ipconfig
+```
+
+Look for the section:
+```
+Wireless LAN adapter Wi-Fi:
+   IPv4 Address. . . . . . . . : 192.168.1.2
+```
+
+This is your Windows Wi-Fi IP.
+
+Example:
+```
+Windows Wi-Fi IP = 192.168.1.2
+```
+
+Clients must connect using this IP:
+```bash
+./bin/client --remote 192.168.1.2
 ```
 
 ---
 
-# 🌐 Remote Access From Another Laptop (WSL Users)
+## ✅ Step 3 — Add the Port Forwarding Rule (Windows → WSL)
 
-WSL runs behind a NAT; external devices cannot reach it directly.  
-To enable LAN chat, you must port-forward Windows → WSL:
+Open **Windows PowerShell as Administrator**:
 
-### In Windows PowerShell (Admin):
+1. Press **Start**
+2. Type **PowerShell**
+3. Right-click → **Run as administrator**
 
+Then run:
+```powershell
+netsh interface portproxy add v4tov4 listenport=9000 listenaddress=0.0.0.0 connectport=9000 connectaddress=
 ```
-netsh interface portproxy add v4tov4 listenport=9000 listenaddress=0.0.0.0 connectport=9000 connectaddress=<WSL_IP>
+
+Example (using your actual WSL IP):
+```powershell
+netsh interface portproxy add v4tov4 listenport=9000 listenaddress=0.0.0.0 connectport=9000 connectaddress=172.25.234.96
 ```
 
-Then allow firewall:
+Verify it:
+```powershell
+netsh interface portproxy show all
 ```
+
+Expected output:
+```
+0.0.0.0:9000    172.25.234.96:9000
+```
+
+---
+
+## ✅ Step 4 — Allow Port 9000 Through Windows Firewall
+
+Still in **Admin PowerShell**, run:
+```powershell
 netsh advfirewall firewall add rule name="WSLChat9000" dir=in action=allow protocol=TCP localport=9000
 ```
 
-Remote clients should now use **Windows Wi-Fi IP**.
+---
+
+## ✅ Step 5 — Start the Server in WSL
+
+Run in WSL:
+```bash
+cd ~/linux-chat-system
+make run_server
+```
+
+You should see:
+```
+Unified Server Starting (port 9000)
+Listening on port 9000
+```
 
 ---
+
+## ✅ Step 6 — Connect From Another Laptop (Client)
+
+On another Linux laptop:
+```bash
+./bin/client --remote 
+```
+
+Example:
+```bash
+./bin/client --remote 192.168.1.2
+```
+
+You should see:
+```
+Enter username:
+```
+
+And the server will show:
+```
+Accepted socket client idx=...
+```
 
 # ✨ Features (Next Phases — To Be Implemented)
 
